@@ -1,5 +1,6 @@
 fit_model <- function(data, type = "exponential", method = "lm",
                       degree = 2, phi = NULL) {
+  data$unit <- match(data$unit, unique(data$unit))
   if(type == "exponential"){
     if (is.null(phi)) {
       epsilon <- 0.1
