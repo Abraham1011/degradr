@@ -1,0 +1,87 @@
+---
+title: "Predict Remaining Useful Life from Multiple Sensors"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Predict Remaining Useful Life from Multiple Sensors}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6, fig.height = 3.5)
+```
+
+When several sensors track degradation, `fit_healthindex()` combines their
+measurements into a single health index and fits a degradation model to it.
+This example uses the bundled NASA C-MAPSS FD001 turbofan simulation data.
+The training engines run to failure, and the test histories end before failure.
+Remaining useful life (RUL) is measured in cycles.
+
+## Prepare the sensor readings
+
+Keep `unit` and `t` alongside the selected numeric sensor columns. The health
+index expects signals that trend upward as degradation advances. For FD001,
+reverse the signs of the four selected signals that trend downward. Use the
+same transformation and sensor order for training and prediction, since the
+fitted weights are applied by column position.
+
+```{r prepare-data}
+library(degradr)
+
+data("train_FD001", package = "degradr")
+data("test_FD001", package = "degradr")
+data("RUL_FD001", package = "degradr")
+
+sensors <- c("T24", "T50", "P30", "Nf", "Ps30", "phi", "NRf",
+             "BPR", "htBleed", "W31", "W32")
+decreasing <- c("P30", "phi", "W31", "W32")
+
+prepare_fd001 <- function(data) {
+  readings <- data[, c("unit", "t", sensors)]
+  readings[decreasing] <- lapply(readings[decreasing], function(x) -x)
+  readings[order(readings$unit, readings$t), ]
+}
+
+train <- prepare_fd001(train_FD001)
+test <- prepare_fd001(test_FD001)
+test <- test[test$unit %in% head(unique(test$unit), 3), ]
+```
+
+## Fit and plot the health index
+
+Fit a degree-two exponential model. The parameter `r` sets the weight given
+to variation in the final training health index values relative to the fit of
+the trajectories. Use `compute_healthindex()` to apply the fitted projection
+to the partial histories of three test engines. Its `x` column is the health
+index and can be plotted with `plot_degradr()`.
+
+```{r fit-and-plot}
+model <- fit_healthindex(train, type = "exponential", degree = 2, r = 0.8)
+test_index <- compute_healthindex(model, test)
+
+plot_degradr(test_index) +
+  ggplot2::aes(colour = factor(unit)) +
+  ggplot2::labs(x = "Cycle", y = "Health index", colour = "Engine")
+```
+
+## Predict and compare with observed RUL
+
+Pass the test sensor histories and the fitted health index model to
+`predict_rul()`. It applies the stored projection and returns the median RUL
+for each engine. With `D` omitted, the model estimates a random failure
+threshold from the final observations of the training engines.
+
+`RUL_FD001` gives the true number of cycles remaining after each test engine's
+last recorded cycle. The row number in that table corresponds to the engine
+identifier in `test_FD001`. Join by this identifier to compare the observed
+and predicted values.
+
+```{r predict-rul}
+predicted <- predict_rul(test, model)
+names(predicted)[names(predicted) == "RUL"] <- "predicted_RUL"
+observed <- data.frame(
+  unit = seq_len(nrow(RUL_FD001)),
+  observed_RUL = RUL_FD001$RUL
+)
+merge(predicted, observed, by = "unit")
+```

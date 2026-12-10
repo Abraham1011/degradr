@@ -1,0 +1,91 @@
+---
+title: "Predict Remaining Useful Life from One Signal"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Predict Remaining Useful Life from One Signal}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6, fig.height = 3.5)
+```
+
+Remaining useful life (RUL) is the time from a unit's last observation to
+failure. In the gas filter data bundled with `degradr`, differential pressure
+rises as the filter clogs. This example uses the known failure threshold of
+600 Pa and reports RUL in hours.
+
+## Prepare and inspect the training data
+
+`fit_model()` expects `unit` to identify the filter, `t` to give elapsed time,
+and `x` to give its degradation signal. Order the observations by unit and time
+so each trajectory is in chronological order. Use the same column mapping for
+the training and test data.
+
+```{r prepare-data}
+library(degradr)
+
+data("filter_train", package = "degradr")
+data("filter_test", package = "degradr")
+
+prepare_filters <- function(data) {
+  signal <- data.frame(
+    unit = data$Data_No,
+    t = data$Time,
+    x = data$Differential_pressure
+  )
+  signal[order(signal$unit, signal$t), ]
+}
+
+train <- prepare_filters(filter_train)
+test <- prepare_filters(filter_test)
+test <- test[test$unit %in% head(unique(test$unit), 3), ]
+threshold <- 600
+
+plot_degradr(train, D = threshold) +
+  ggplot2::labs(x = "Elapsed time (hours)", y = "Differential pressure (Pa)")
+```
+
+The red line marks the failure threshold. Some training trajectories end below
+it because the filters were replaced under a preventive maintenance policy.
+
+## Fit an exponential degradation model
+
+Fit the model using the historical data. A degree-one exponential model uses
+a straight line in time on the log-transformed signal scale. The model captures
+variation in the intercept and slope across filters.
+
+```{r fit-model}
+model <- fit_model(train, type = "linear", degree = 2)
+```
+
+## Predict RUL and assess failure risk
+
+Pass the observed histories for three test filters to `predict_rul()`. The
+function updates the model for each filter and returns one median RUL per unit.
+Supply `D` in Pa, the same units as `x`.
+
+```{r predict-rul}
+predict_rul(test, model, D = threshold)
+```
+
+Use `prul()` to estimate the chance that a filter reaches 600 Pa within the
+next 10 hours. Its argument `t` is a prediction horizon starting at the last
+observation for each filter.
+
+```{r failure-probability}
+prul(t = 28.172471, data = test, model = model, D = threshold)
+```
+
+Use `qrul()` to find a lower RUL quantile. At the 10th percentile, the model
+assigns about a 10% probability to failure by that horizon. `qrul(prob = 0.5,
+...)` gives the same median as `predict_rul()` for the same inputs.
+
+```{r lower-quantile}
+qrul(prob = 0.1, data = test, model = model, D = threshold)
+```
+
+If a quantile returns `NA` because the search interval is too short, set
+`upper` to a longer plausible horizon in hours. By default, the search extends
+to the largest elapsed time in the training data.
