@@ -57,7 +57,7 @@ a straight line in time on the log-transformed signal scale. The model captures
 variation in the intercept and slope across filters.
 
 ```{r fit-model}
-model <- fit_model(train, type = "exponential", degree = 1)
+model <- fit_model(train, type = "linear", degree = 2)
 ```
 
 ## Predict RUL and assess failure risk
@@ -75,7 +75,7 @@ next 10 hours. Its argument `t` is a prediction horizon starting at the last
 observation for each filter.
 
 ```{r failure-probability}
-prul(t = 10, data = test, model = model, D = threshold)
+prul(t = 28.172471, data = test, model = model, D = threshold)
 ```
 
 Use `qrul()` to find a lower RUL quantile. At the 10th percentile, the model

@@ -51,7 +51,7 @@ colnames(filter_test)  <- c("t", "x", "unit", "RUL")
 plot_degradr(data = filter_train, D = 600)
 
 # Fit an exponential mixed-effects model of degree 1
-model <- fit_model(data = filter_train, type = "exponential", degree = 1)
+model <- fit_model(data = filter_train, type = "linear", degree = 2)
 
 # Predict the remaining useful life (RUL) for the test units,
 # assuming a fixed failure threshold D = 600
