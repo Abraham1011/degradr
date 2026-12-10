@@ -1,5 +1,6 @@
 fit_healthindex <- function(data, type = "exponential", method = "lm",
                             degree = 2, phi = NULL, r = 0.5){
+  data$unit <- match(data$unit, unique(data$unit))
   index <- healthindex(data = data, type = type,
                        p = degree, r = r, phi = phi)
   w <- index$w
