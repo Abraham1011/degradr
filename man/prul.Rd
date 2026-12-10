@@ -10,7 +10,7 @@ Evaluates the cumulative probability that the Remaining Useful Life (RUL) of a u
 prul(t, data, model, D = NULL)
 }
 \arguments{
-  \item{t}{Time at which to evaluate the RUL cumulative distribution function.}
+  \item{t}{Time horizon measured from the last observation of each unit, in the same units as the observed times.}
   \item{data}{A data frame with columns \code{t} (time), \code{x} (degradation measurement), and \code{unit} (unit identifier) or a data frame containing sensor readings over time: must include the columns \code{t} (time), \code{unit} (unit identifier), and multiple degradation signals. Multiple units can be passed simultaneously.}
   \item{model}{An object of class \code{"degradation_model"} produced by \code{\link{fit_model}} or a \code{"healthindex"} object returned by \code{\link{fit_healthindex}}.}
   \item{D}{Optional critical degradation threshold. If provided, a fixed-threshold model is used; otherwise a random-threshold model is assumed. For exponential models the threshold is automatically transformed to the log scale.}
@@ -19,7 +19,8 @@ prul(t, data, model, D = NULL)
 For a fixed threshold model (\code{D} supplied), the function computes the Remaining Life Distribution (RLD) using the specified failure threshold. If \code{D} is \code{NULL}, the distribution is computed under a random-threshold formulation based on the training data.
 }
 \value{
-Numeric value between 0 and 1 giving \eqn{P(\mathrm{RUL} \le t)}.
+A data frame with one row per unit and columns \code{unit} (unit identifier)
+and \code{prob} (\eqn{P(\mathrm{RUL} \le t)}, rounded to four decimal places).
 }
 \seealso{\code{\link{qrul}}, \code{\link{predict_rul}}}
 \examples{
