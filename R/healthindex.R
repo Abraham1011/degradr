@@ -28,7 +28,8 @@ healthindex <- function(data, type, p, r, phi){
       Psi <- design_matrix(t = ti, degree = p)
       H <- ci%*%Psi%*%solve(t(Psi)%*%(ci^2)%*%Psi)%*%t(Psi)%*%ci
       I <- diag(ni)
-      Pi <- t(L)%*%(I - H)%*%ci%*%L
+      #Pi <- t(L)%*%(I - H)%*%ci%*%L
+      Pi <- t(L) %*% ci %*% (I - H) %*% ci %*% L
       P_list[[i]] <- Pi
       B_list[[i]] <- I
     }
@@ -85,8 +86,10 @@ healthindex <- function(data, type, p, r, phi){
   a1 <- t(M) %*% rep(1, s)
   Aeq <- matrix(a1, ncol = 1)
 
-  Aineq <- -M
-  bineq <- -rep(1, s)
+  #Aineq <- -M
+  #bineq <- -rep(1, s)
+  Aineq <- M
+  bineq <- rep(0, s)
 
   Amat <- cbind(Aeq, Aineq)
   bvec <- c(1, bineq)
